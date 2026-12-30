@@ -1,0 +1,74 @@
+
+Collecting usage statistics. To deactivate, set browser.gatherUsageStats to false.
+
+2026-12-28 15:43:01.920 Uvicorn server started on :::8501
+
+  You can now view your Streamlit app in your browser.
+
+  Local URL: http://localhost:8501
+  Network URL: http://192.168.29.224:8501
+  External URL: http://49.36.73.233:8501
+
+  Help agents write better Streamlit apps?
+  Install the official Streamlit skills by running streamlit skills in your terminal.
+
+2026-12-28 15:43:10.181 Uncaught app execution
+Traceback (most recent call last):
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 136, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 1011, in code_to_exec
+    exec(code, cast("types.ModuleType", module).__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\app.py", line 409, in <module>
+    "execution_count": null,
+                       ^^^^
+NameError: name 'null' is not defined
+2026-12-28 15:44:37.549 Uncaught app execution
+Traceback (most recent call last):
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 136, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 1011, in code_to_exec
+    exec(code, cast("types.ModuleType", module).__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\app.py", line 409, in <module>
+    "execution_count": null,
+                       ^^^^
+NameError: name 'null' is not defined
+2026-12-28 15:44:42.501 Uncaught app execution
+Traceback (most recent call last):
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 136, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 1011, in code_to_exec
+    exec(code, cast("types.ModuleType", module).__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\app.py", line 409, in <module>
+    "execution_count": null,
+                       ^^^^
+NameError: name 'null' is not defined
+2026-12-28 15:47:20.878 Uncaught app execution
+Traceback (most recent call last):
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 136, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 1011, in code_to_exec
+    exec(code, cast("types.ModuleType", module).__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\app.py", line 409, in <module>
+    "execution_count": null,
+                       ^^^^
+NameError: name 'null' is not defined
+2026-12-28 15:48:08.201 Uncaught app execution
+Traceback (most recent call last):
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 136, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\.venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 1011, in code_to_exec
+    exec(code, cast("types.ModuleType", module).__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\Desktop\AgentAnalyst-AI\app.py", line 409, in <module>
+    "execution_count": null,
+                       ^^^^
+NameError: name 'null' is not defined

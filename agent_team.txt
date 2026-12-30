@@ -1,0 +1,570 @@
+import json
+import re
+import sqlite3
+
+import pandas as pd
+
+from typing import TypedDict, Any
+from langgraph.graph import StateGraph, START, END
+
+
+# ==========================================
+# 1. SHARED AI CONNECTION
+# ==========================================
+
+def ask_ai(prompt):
+
+    try:
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(
+            model="qwen2.5:3b",
+            temperature=0
+        )
+
+        response = llm.invoke(prompt)
+
+        return response.content
+
+    except Exception as error:
+
+        return (
+            "Local AI is unavailable. "
+            f"Technical details: {error}"
+        )
+
+
+# ==========================================
+# 2. SHARED WORKFLOW STATE
+# ==========================================
+
+class AgentState(TypedDict, total=False):
+
+    data: Any
+    question: str
+
+    research: str
+    analysis: dict
+    sql_results: list
+    chart_data: list
+    report: str
+
+    execution_log: list
+
+
+# ==========================================
+# 3. HELPER FUNCTIONS
+# ==========================================
+
+def find_date_column(df):
+
+    candidates = [
+        "order_date",
+        "date",
+        "sales_date",
+        "transaction_date",
+        "created_at"
+    ]
+
+    lookup = {
+        str(c).lower(): c
+        for c in df.columns
+    }
+
+    for candidate in candidates:
+
+        if candidate in lookup:
+            return lookup[candidate]
+
+    for column in df.columns:
+
+        if "date" in str(column).lower():
+            return column
+
+    return None
+
+
+def find_revenue_column(df):
+
+    candidates = [
+        "revenue",
+        "sales",
+        "total_sales",
+        "sales_amount",
+        "amount",
+        "total_amount",
+        "net_sales"
+    ]
+
+    lookup = {
+        str(c).lower(): c
+        for c in df.columns
+    }
+
+    for candidate in candidates:
+
+        if candidate in lookup:
+            column = lookup[candidate]
+
+            if pd.api.types.is_numeric_dtype(df[column]):
+                return column
+
+    return None
+
+
+def find_profit_column(df):
+
+    candidates = [
+        "profit",
+        "net_profit",
+        "gross_profit"
+    ]
+
+    lookup = {
+        str(c).lower(): c
+        for c in df.columns
+    }
+
+    for candidate in candidates:
+
+        if candidate in lookup:
+            return lookup[candidate]
+
+    return None
+
+
+def find_category_column(df):
+
+    preferred = [
+        "product",
+        "category",
+        "region",
+        "city",
+        "segment",
+        "customer"
+    ]
+
+    lookup = {
+        str(c).lower(): c
+        for c in df.columns
+    }
+
+    for candidate in preferred:
+
+        if candidate in lookup:
+            return lookup[candidate]
+
+    categorical = df.select_dtypes(
+        include=["object", "category"]
+    ).columns.tolist()
+
+    return categorical[0] if categorical else None
+
+
+# ==========================================
+# 4. RESEARCH AGENT
+# ==========================================
+
+def research_agent(state):
+
+    question = state["question"]
+
+    analysis = state.get("analysis", {})
+
+    prompt = f"""
+    You are a business research analyst.
+
+    Business question:
+    {question}
+
+    Verified data analysis:
+    {json.dumps(analysis, default=str)}
+
+    Your responsibilities:
+
+    1. Identify possible business explanations.
+    2. Identify additional information needed.
+    3. Suggest areas for investigation.
+    4. Separate facts from hypotheses.
+
+    IMPORTANT:
+    Do not invent business facts.
+    Do not claim that a hypothesis is proven.
+    Use only the supplied information for factual claims.
+    """
+
+    result = ask_ai(prompt)
+
+    return {
+        "research": result,
+        "execution_log": (
+            state.get("execution_log", [])
+            + ["Research Agent completed"]
+        )
+    }
+
+
+# ==========================================
+# 5. DATA ANALYST AGENT
+# ==========================================
+
+def data_analyst_agent(state):
+
+    df = state["data"].copy()
+
+    revenue_col = find_revenue_column(df)
+    profit_col = find_profit_column(df)
+    category_col = find_category_column(df)
+    date_col = find_date_column(df)
+
+    results = {
+        "total_rows": int(len(df)),
+        "total_columns": int(len(df.columns)),
+        "duplicate_rows": int(df.duplicated().sum()),
+        "missing_values": int(df.isnull().sum().sum())
+    }
+
+    numeric = df.select_dtypes(
+        include="number"
+    ).columns.tolist()
+
+    if revenue_col:
+
+        results["revenue_column"] = str(revenue_col)
+
+        results["total_revenue"] = round(
+            float(df[revenue_col].sum()), 2
+        )
+
+        results["average_revenue"] = round(
+            float(df[revenue_col].mean()), 2
+        )
+
+    if profit_col:
+
+        results["profit_column"] = str(profit_col)
+
+        results["total_profit"] = round(
+            float(df[profit_col].sum()), 2
+        )
+
+    if revenue_col and profit_col:
+
+        total_revenue = df[revenue_col].sum()
+
+        if total_revenue != 0:
+
+            results["profit_margin_percent"] = round(
+                float(
+                    df[profit_col].sum()
+                    / total_revenue * 100
+                ),
+                2
+            )
+
+    if category_col and revenue_col:
+
+        category_results = (
+            df.groupby(category_col, dropna=False)[revenue_col]
+            .sum()
+            .sort_values(ascending=False)
+        )
+
+        results["category_performance"] = {
+            str(k): round(float(v), 2)
+            for k, v in category_results.items()
+        }
+
+        results["category_column"] = str(category_col)
+
+    if date_col and revenue_col:
+
+        dates = pd.to_datetime(
+            df[date_col],
+            errors="coerce"
+        )
+
+        valid = df.loc[dates.notna()].copy()
+
+        valid["_analysis_date"] = dates[dates.notna()]
+
+        quarterly = (
+            valid.groupby(
+                valid["_analysis_date"].dt.to_period("Q")
+            )[revenue_col]
+            .sum()
+        )
+
+        results["quarterly_revenue"] = {
+            str(k): round(float(v), 2)
+            for k, v in quarterly.items()
+        }
+
+    results["numeric_columns"] = [
+        str(c) for c in numeric
+    ]
+
+    return {
+        "analysis": results,
+        "execution_log": (
+            state.get("execution_log", [])
+            + ["Data Analyst Agent completed"]
+        )
+    }
+
+
+# ==========================================
+# 6. SQL AGENT
+# ==========================================
+
+def sql_agent(state):
+
+    df = state["data"].copy()
+
+    revenue_col = find_revenue_column(df)
+    category_col = find_category_column(df)
+
+    if not revenue_col:
+
+        return {
+            "sql_results": [
+                {"message": "No recognized revenue column found."}
+            ],
+            "execution_log": (
+                state.get("execution_log", [])
+                + ["SQL Agent completed"]
+            )
+        }
+
+    connection = sqlite3.connect(":memory:")
+
+    try:
+
+        df.to_sql(
+            "business_data",
+            connection,
+            index=False,
+            if_exists="replace"
+        )
+
+        connection.execute("PRAGMA query_only=ON")
+
+        def quote_identifier(name):
+
+            if name not in df.columns:
+                raise ValueError("Unknown column")
+
+            return '"' + str(name).replace('"', '""') + '"'
+
+        revenue_sql = quote_identifier(revenue_col)
+
+        if category_col:
+
+            category_sql = quote_identifier(category_col)
+
+            query = f"""
+                SELECT
+                    {category_sql} AS Category,
+                    SUM({revenue_sql}) AS Total_Revenue
+                FROM business_data
+                GROUP BY {category_sql}
+                ORDER BY Total_Revenue DESC
+                LIMIT 20
+            """
+
+        else:
+
+            query = f"""
+                SELECT
+                    SUM({revenue_sql}) AS Total_Revenue,
+                    AVG({revenue_sql}) AS Average_Revenue
+                FROM business_data
+            """
+
+        results = pd.read_sql_query(
+            query,
+            connection
+        )
+
+        output = results.to_dict(
+            orient="records"
+        )
+
+    finally:
+
+        connection.close()
+
+    return {
+        "sql_results": output,
+        "execution_log": (
+            state.get("execution_log", [])
+            + ["SQL Agent completed"]
+        )
+    }
+
+
+# ==========================================
+# 7. VISUALIZATION AGENT
+# ==========================================
+
+def visualization_agent(state):
+
+    df = state["data"].copy()
+
+    revenue_col = find_revenue_column(df)
+    category_col = find_category_column(df)
+    date_col = find_date_column(df)
+
+    charts = []
+
+    if revenue_col and category_col:
+
+        grouped = (
+            df.groupby(category_col)[revenue_col]
+            .sum()
+            .sort_values(ascending=False)
+            .head(15)
+        )
+
+        for name, value in grouped.items():
+
+            charts.append({
+                "type": "category",
+                "label": str(name),
+                "value": round(float(value), 2)
+            })
+
+    if revenue_col and date_col:
+
+        dates = pd.to_datetime(
+            df[date_col],
+            errors="coerce"
+        )
+
+        valid = df.loc[dates.notna()].copy()
+
+        valid["_date"] = dates[dates.notna()]
+
+        quarterly = (
+            valid.groupby(
+                valid["_date"].dt.to_period("Q")
+            )[revenue_col]
+            .sum()
+        )
+
+        for quarter, value in quarterly.items():
+
+            charts.append({
+                "type": "quarter",
+                "label": str(quarter),
+                "value": round(float(value), 2)
+            })
+
+    return {
+        "chart_data": charts,
+        "execution_log": (
+            state.get("execution_log", [])
+            + ["Visualization Agent completed"]
+        )
+    }
+
+
+# ==========================================
+# 8. REPORT AGENT
+# ==========================================
+
+def report_agent(state):
+
+    analysis = state.get("analysis", {})
+
+    research = state.get("research", "")
+
+    sql_results = state.get("sql_results", [])
+
+    prompt = f"""
+    You are a professional business intelligence consultant.
+
+    BUSINESS QUESTION:
+    {state["question"]}
+
+    VERIFIED ANALYSIS:
+    {json.dumps(analysis, default=str)}
+
+    SQL RESULTS:
+    {json.dumps(sql_results, default=str)}
+
+    RESEARCH:
+    {research}
+
+    Create a professional business report with:
+
+    1. Executive Summary
+    2. Key Performance Indicators
+    3. Important Findings
+    4. Business Interpretation
+    5. Possible Risks
+    6. Recommendations
+    7. Further Investigation
+
+    Never invent numbers.
+    Never present hypotheses as verified facts.
+    Mention limitations where evidence is insufficient.
+    """
+
+    report = ask_ai(prompt)
+
+    return {
+        "report": report,
+        "execution_log": (
+            state.get("execution_log", [])
+            + ["Report Agent completed"]
+        )
+    }
+
+
+# ==========================================
+# 9. LANGGRAPH ORCHESTRATOR
+# ==========================================
+
+def build_workflow():
+
+    graph = StateGraph(AgentState)
+
+    graph.add_node(
+        "data_analyst",
+        data_analyst_agent
+    )
+
+    graph.add_node(
+        "research",
+        research_agent
+    )
+
+    graph.add_node(
+        "sql",
+        sql_agent
+    )
+
+    graph.add_node(
+        "visualization",
+        visualization_agent
+    )
+
+    graph.add_node(
+        "report",
+        report_agent
+    )
+
+    graph.add_edge(START, "data_analyst")
+
+    graph.add_edge("data_analyst", "research")
+
+    graph.add_edge("research", "sql")
+
+    graph.add_edge("sql", "visualization")
+
+    graph.add_edge("visualization", "report")
+
+    graph.add_edge("report", END)
+
+    return graph.compile()
